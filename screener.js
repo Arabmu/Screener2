@@ -60,7 +60,7 @@ const n=x=>+x.toPrecision(5);
 // gambar candlestick PNG sendiri (tanpa layanan luar)
 const HURUF={0:'75557',1:'26227',2:'71747',3:'71717',4:'55711',5:'74717',6:'74757',7:'71111',8:'75757',9:'75717',
 A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755',I:'72227',J:'11152',K:'55655',L:'44447',M:'57755',N:'65555',O:'25552',P:'65644',Q:'25563',R:'65655',S:'34216',T:'72222',U:'55557',V:'55552',W:'55577',X:'55255',Y:'55222',Z:'71247',
-'.':'00002',':':'02020','-':'00700','/':'11244','(':'24442',')':'21112'};
+'+':'02720','%':'51245','.':'00002',':':'02020','-':'00700','/':'11244','(':'24442',')':'21112'};
 function png(w,h,rgb){const crc=b=>{let c=~0;for(const x of b){c^=x;for(let i=0;i<8;i++)c=c>>>1^(0xedb88320&-(c&1))}return~c>>>0};
 const u32=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b};
 const blok=(t,d)=>{const x=Buffer.concat([Buffer.from(t),d]);return Buffer.concat([u32(d.length),x,u32(crc(x))])};
@@ -132,6 +132,57 @@ baris('Searah trend H4',semua.filter(searah)),baris('Melawan trend H4',semua.fil
 '## 30 sinyal terakhir yang selesai','','| Sinyal (WITA) | Coin | Arah | Hasil |','|---|---|---|---|',
 ...riwayat.slice(-30).reverse().map(x=>`| ${jam(x.waktu)} | ${x.sym} | ${x.arah} | ${x.hasil==='TP2'?'TP':x.tp1Kena?'TP lalu SL':'SL'} |`),''].join('\n');
 fs.writeFileSync('DASHBOARD.md',md)}
+// ===== REPORT BERGAMBAR =====
+function htmlReport(st,info){
+const semua=[...(st.riwayat||[]),...st.posisi].sort((a,b)=>b.waktu-a.waktu);
+const hasil=x=>x.hasil==='SL'&&!x.tp1Kena?'SL':x.hasil||x.tp1Kena?'TP':'RUN';
+const pl=x=>parseFloat(keadaan(x).pl),tanda=v=>(v>=0?'+':'')+v.toFixed(2)+'%',warna=v=>v>=0?'#22d3a6':'#ff5c74';
+const tp=semua.filter(x=>hasil(x)==='TP').length,sl=semua.filter(x=>hasil(x)==='SL').length,run=semua.length-tp-sl;
+const rasio=tp+sl?tp/(tp+sl)*100:0;
+// kurva P/L kumulatif dari sinyal yang sudah selesai, urut waktu
+let t=0;const k=[0,...semua.filter(x=>hasil(x)!=='RUN').reverse().map(x=>t+=pl(x))];
+const mn=Math.min(...k),mx=Math.max(...k),X=i=>k.length>1?i/(k.length-1)*872:0,Y=v=>120-(v-mn)/(mx-mn||1)*110;
+const garis=k.map((v,i)=>X(i).toFixed(1)+','+Y(v).toFixed(1)).join(' ');
+const jam=w=>new Date(w).toLocaleString('en-GB',{timeZone:'Asia/Makassar',day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'});
+const baris=semua.slice(0,8).map(x=>{const h=hasil(x),v=pl(x),buy=x.arah==='BUY';
+return`<div class="row"><i class="${buy?'buy':'sell'}">${x.arah}</i><div class="koin"><b>${x.sym.replace(/[<>&]/g,'')}<small>/USDT</small></b><span>${jam(x.waktu)} · ${keadaan(x).lama}</span></div><b class="pl" style="color:${warna(v)}">${tanda(v)}</b><em class="${h}">${h==='RUN'?'RUNNING':h==='TP'?'TAKE PROFIT':'STOP LOSS'}</em></div>`}).join('');
+return`<!doctype html><meta charset="utf-8"><style>
+*{margin:0;padding:0;box-sizing:border-box;font-style:normal}html{background:#0a0e1a}
+body{width:1000px;padding:32px;color:#eef2ff;font-family:Inter,'Segoe UI',Ubuntu,'DejaVu Sans',sans-serif}
+.card{background:linear-gradient(160deg,#161d31,#111726);border:1px solid #232c45;border-radius:22px;padding:28px;margin-bottom:18px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}h1{font-size:34px}
+header span,.lbl,.koin span,small{color:#8490ad}header span{font-size:17px}
+.top{display:flex;align-items:center;gap:36px}
+.donut{width:190px;height:190px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#22d3a6 0 ${rasio}%,${tp+sl?'#ff5c74':'#2a3450'} 0)}
+.donut div{width:148px;height:148px;border-radius:50%;background:#141a2c;display:grid;place-content:center;text-align:center;font-size:36px;font-weight:700}
+.donut small{display:block;font-size:15px;font-weight:400}
+.stat{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:22px}.stat b{display:block;font-size:38px}.lbl{font-size:15px;letter-spacing:1px}
+.row{display:flex;align-items:center;gap:18px;padding:15px 0;border-top:1px solid #232c45}.row:first-of-type{border:0}
+.row i{width:70px;text-align:center;padding:7px 0;border-radius:9px;font-weight:700;font-size:15px}
+.buy{background:#22d3a622;color:#22d3a6}.sell{background:#ff5c7422;color:#ff5c74}
+.koin{flex:1}.koin b{display:block;font-size:22px}.koin small{font-size:15px}.koin span{font-size:15px}.pl{font-size:23px;width:130px;text-align:right}
+em{width:150px;text-align:center;padding:8px 0;border-radius:20px;font-size:13px;font-weight:700;letter-spacing:.5px}
+.info{border-color:#5b8cff}.info b{display:block;font-size:26px;margin-bottom:8px}.info span,.kosong{color:#8490ad;font-size:18px}.kosong{text-align:center;padding:26px}
+.TP{background:#22d3a6;color:#062b21}.SL{background:#ff5c74;color:#3a0710}.RUN{border:1px solid #5b8cff;color:#8fb0ff}
+</style>
+<header><h1>Report Sinyal LRL</h1><span>${jam(Date.now())} WITA</span></header>
+${info?`<div class="card info"><b>${info.judul}</b><span>${info.isi}</span></div>`:''}
+<div class="card top"><div class="donut"><div>${tp+sl?rasio.toFixed(0)+'%':'-'}<small>win rate</small></div></div>
+<div class="stat"><div><span class="lbl">TOTAL P/L*</span><b style="color:${warna(t)}">${tanda(t)}</b></div><div><span class="lbl">RUNNING</span><b style="color:#8fb0ff">${run}</b></div>
+<div><span class="lbl">TAKE PROFIT</span><b style="color:#22d3a6">${tp}</b></div><div><span class="lbl">STOP LOSS</span><b style="color:#ff5c74">${sl}</b></div></div></div>
+${k.length>2?`<div class="card"><span class="lbl">PERJALANAN P/L</span><svg width="872" height="130" viewBox="-4 0 880 130" style="display:block;margin-top:12px"><line x1="0" x2="872" y1="${Y(0)}" y2="${Y(0)}" stroke="#3a4566" stroke-dasharray="5 6"/><polygon points="0,${Y(0)} ${garis} 872,${Y(0)}" fill="${warna(t)}" opacity=".14"/><polyline points="${garis}" fill="none" stroke="${warna(t)}" stroke-width="4" stroke-linejoin="round"/></svg></div>`:''}
+<div class="card">${baris||'<div class="kosong">Belum ada sinyal. Scanner tetap memantau otomatis.</div>'}</div>
+<span class="lbl">*Jumlah perubahan harga sinyal selesai, belum termasuk biaya dan leverage.</span>`}
+// dipotret memakai Chrome yang sudah ada di server GitHub
+function gambarReport(st,info){
+const n2=Math.min(8,st.posisi.length+(st.riwayat||[]).length),selesai=(st.riwayat||[]).length;
+const tinggi=610+n2*78+(selesai>1?220:0)+(info?120:0)+(n2?0:90);
+fs.writeFileSync('report.html',htmlReport(st,info));
+require('child_process').execFileSync(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--hide-scrollbars','--window-size=1000,'+tinggi,'--screenshot='+process.cwd()+'/report.png','file://'+process.cwd()+'/report.html'],{timeout:60000,stdio:'ignore'});
+return fs.readFileSync('report.png')}
+async function kirimGambar(st,info){
+try{const f=new FormData();f.append('chat_id',process.env.TG_CHAT_ID);f.append('photo',new Blob([gambarReport(st,info)],{type:'image/png'}),'report.png');
+const res=await fetch(`https://api.telegram.org/bot${process.env.TG_TOKEN}/sendPhoto`,{method:'POST',body:f});if(!res.ok)console.log('sendPhoto report HTTP '+res.status);return res.ok}catch(e){console.log('Gambar report: '+e.message);return false}}
 // ===== PERINTAH /report DI TELEGRAM =====
 const lamanya=ms=>{const m=Math.max(1,Math.round(ms/6e4));return m<60?m+'m':Math.floor(m/60)+'j '+m%60+'m'};
 function keadaan(x){
@@ -166,7 +217,8 @@ if(tabel)try{const res=await fetch(`https://api.telegram.org/bot${process.env.TG
 await kirim(teks,'HTML')}
 // perintah dikirim oleh Cloudflare Worker lewat input workflow
 async function perintah(st){
-if(process.env.PERINTAH==='report')await kirimReport(ringkasan(st,baca('kirim.json',{})))}
+if(process.env.PERINTAH==='report'){const ok=await kirimGambar(st);
+  if(!ok||st.posisi.length||(st.riwayat||[]).length)await kirimReport(ringkasan(st,baca('kirim.json',{})))}}
 async function pantau(st){
 for(const p of[...st.posisi]){try{
   const s=p.arah==='BUY'?1:-1;let selesai=null;
@@ -210,6 +262,7 @@ const now=Date.now(),baru=rows.filter(r=>!(now-lama[r.sym+r.arah]<JEDA)&&!st.pos
 for(const r of baru){await kirimSinyal(r);lama[r.sym+r.arah]=now;simpan('kirim.json',lama);
   const{sym,bursa,arah,p,sl,tp1,tp2}=r,waktu=Date.now(),trend=r.ch.trend;st.posisi.push({trend,sym,bursa,arah,p,sl,tp1,tp2,waktu,cek:waktu});simpan('posisi.json',st)}
 if(!baru.length&&process.env.PERINTAH==='scan'){const jam=new Date().toLocaleTimeString('id-ID',{timeZone:'Asia/Makassar',hour:'2-digit',minute:'2-digit'});
-  await kirim(`✅ Scan ${jam} WITA\nNote: sudah scan coin sebanyak ${dipindai}, namun belum ada yang cocok.`+(rows.length?`\n(${rows.length} coin cocok sudah dikirim dalam 4 jam terakhir)`:''))}
+  const info={judul:`Scan ${jam} WITA selesai`,isi:`${dipindai} coin dipindai, ${rows.length?'sinyal yang cocok sudah pernah dikirim':'belum ada yang cocok'}.`};
+  if(!await kirimGambar(st,info))await kirim(`✅ ${info.judul}\n${info.isi}`)}
 st.slot=slot;simpan('posisi.json',st);tulisDashboard(st);simpan('kirim.json',lama);console.log('Sinyal terkirim: '+baru.length);
 })().catch(e=>{console.error(e.message);process.exit(1)});
