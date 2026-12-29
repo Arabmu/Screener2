@@ -1,0 +1,53 @@
+name: screener
+on:
+  workflow_dispatch:
+    inputs:
+      tes:
+        description: 'Kirim pesan Tes? (ya/tidak)'
+        default: 'ya'
+      perintah:
+        description: 'scan / report'
+        default: ''
+concurrency: screener
+permissions:
+  contents: write
+jobs:
+  pindai:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache/restore@v4
+        with:
+          path: |
+            kirim.json
+            posisi.json
+          key: data-${{ github.run_id }}
+          restore-keys: data-
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: node screener.js
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          TES: ${{ inputs.tes == 'ya' }}
+          PERINTAH: ${{ inputs.perintah }}
+      - uses: actions/cache/save@v4
+        if: always()
+        with:
+          path: |
+            kirim.json
+            posisi.json
+          key: data-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Perbarui dashboard
+        if: always()
+        run: |
+          [ -f DASHBOARD.md ] || exit 0
+          cp DASHBOARD.md /tmp/dashboard.md
+          git fetch origin main
+          git reset --hard origin/main
+          cp /tmp/dashboard.md DASHBOARD.md
+          git add DASHBOARD.md
+          git diff --cached --quiet && exit 0
+          git -c user.name=screener -c user.email=screener@users.noreply.github.com commit -m "Perbarui dashboard"
+          git push origin HEAD:main
