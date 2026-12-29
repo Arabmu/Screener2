@@ -8,8 +8,6 @@
 | Semua | 0 | 0 | 0 | - | - |
 | BUY | 0 | 0 | 0 | - | - |
 | SELL | 0 | 0 | 0 | - | - |
-| Searah trend H4 | 0 | 0 | 0 | - | - |
-| Melawan trend H4 | 0 | 0 | 0 | - | - |
 
 \* Rata-rata perubahan harga per sinyal jika seluruh posisi ditutup di TP atau SL, belum dipotong biaya dan slippage.
 
