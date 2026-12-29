@@ -119,13 +119,11 @@ const baris=(nama,a)=>{const w=a.filter(x=>x.tp1Kena).length,pc=a.length?w/a.len
   return`| ${nama} | ${a.length} | ${w} | ${a.length-w} | ${a.length?pc.toFixed(1)+'%':'-'} | ${a.length?(r>=0?'+':'')+r.toFixed(2)+'%':'-'} |`};
 const jam=t=>new Date(t).toLocaleString('id-ID',{timeZone:'Asia/Makassar',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const win=semua.filter(x=>x.tp1Kena).length,pc=semua.length?win/semua.length*100:0,kotak=Math.round(pc/5);
-const searah=x=>(x.arah==='BUY')===(x.trend==='UPTREND');
 const md=['# Dashboard Sinyal Screener','',
 `## Keberhasilan: ${semua.length?pc.toFixed(1)+'%':'belum ada data'}`,
 '`'+'█'.repeat(kotak)+'░'.repeat(20-kotak)+'`','',
 '| Kelompok | Sinyal selesai | Berhasil (TP) | Gagal (SL) | Keberhasilan | Rata-rata hasil* |','|---|---|---|---|---|---|',
-baris('Semua',semua),baris('BUY',semua.filter(x=>x.arah==='BUY')),baris('SELL',semua.filter(x=>x.arah==='SELL')),
-baris('Searah trend H4',semua.filter(searah)),baris('Melawan trend H4',semua.filter(x=>!searah(x))),'',
+baris('Semua',semua),baris('BUY',semua.filter(x=>x.arah==='BUY')),baris('SELL',semua.filter(x=>x.arah==='SELL')),'',
 '\\* Rata-rata perubahan harga per sinyal jika seluruh posisi ditutup di TP atau SL, belum dipotong biaya dan slippage.','',
 `## Sedang dipantau (${st.posisi.length})`,'','| Waktu (WITA) | Coin | Arah | Entry | SL | TP | Status |','|---|---|---|---|---|---|---|',
 ...st.posisi.map(p=>`| ${jam(p.waktu)} | ${p.sym} | ${p.arah} | ${n(p.p)} | ${n(p.sl)} | ${n(p.tp1)} | ${p.tp1Kena?'sudah TP':'berjalan'} |`),'',
@@ -183,6 +181,24 @@ return fs.readFileSync('report.png')}
 async function kirimGambar(st,info){
 try{const f=new FormData();f.append('chat_id',process.env.TG_CHAT_ID);f.append('photo',new Blob([gambarReport(st,info)],{type:'image/png'}),'report.png');
 const res=await fetch(`https://api.telegram.org/bot${process.env.TG_TOKEN}/sendPhoto`,{method:'POST',body:f});if(!res.ok)console.log('sendPhoto report HTTP '+res.status);return res.ok}catch(e){console.log('Gambar report: '+e.message);return false}}
+// ===== EVALUASI HASIL SINYAL =====
+// perkiraan biaya beli + jual, dalam persen; sesuaikan dengan bursa yang dipakai
+const BIAYA=0.2;
+function evaluasi(st){
+const selesai=(st.riwayat||[]).filter(x=>x.akhir);
+if(!selesai.length)return['EVALUASI: belum ada sinyal selesai.'];
+const bersih=x=>(x.arah==='BUY'?1:-1)*((x.tp1Kena?x.tp1:x.sl)/x.p-1)*100-BIAYA;
+const tanda=v=>(v>=0?'+':'')+v.toFixed(2)+'%';
+const baris=(nama,a)=>{if(!a.length)return`${nama}: belum ada`;
+  const menang=a.filter(x=>x.tp1Kena).length,rata=a.reduce((t,x)=>t+bersih(x),0)/a.length;
+  return`${nama}: ${a.length} sinyal, TP ${(menang/a.length*100).toFixed(0)}%, rata-rata ${tanda(rata)}`};
+const sejak=hari=>selesai.filter(x=>Date.now()-x.akhir<=hari*864e5);
+// target 1:1, jadi win rate impas = 50% + biaya / (2 x jarak SL)
+const risiko=selesai.reduce((t,x)=>t+Math.abs(x.p-x.sl)/x.p*100,0)/selesai.length;
+return[`EVALUASI (sudah dipotong biaya ${BIAYA}%)`,baris('7 hari',sejak(7)),baris('30 hari',sejak(30)),baris('Semua',selesai),
+  baris('BUY',selesai.filter(x=>x.arah==='BUY')),baris('SELL',selesai.filter(x=>x.arah==='SELL')),
+  `Impas butuh TP ${(50+BIAYA/risiko*50).toFixed(0)}%`,
+  ...(selesai.length<30?['Data masih di bawah 30 sinyal, belum bisa disimpulkan.']:[])]}
 // ===== PERINTAH /report DI TELEGRAM =====
 const lamanya=ms=>{const m=Math.max(1,Math.round(ms/6e4));return m<60?m+'m':Math.floor(m/60)+'j '+m%60+'m'};
 function keadaan(x){
@@ -206,9 +222,9 @@ const rekap=[`Berhasil TP: ${menang} | Kena SL: ${selesai.length-menang} | Runni
   `Keberhasilan: ${selesai.length?(menang/selesai.length*100).toFixed(1)+'%':'belum ada yang selesai'}`];
 // tabel asli Telegram (sendRichMessage)
 const tabel=['**📊 REPORT SINYAL** (jam WITA)','','| Sinyal | Dikirim | P/L | Lama | Status |','|:--|:--|--:|:--|:--|',
-  ...tampil.map(x=>{const k=keadaan(x);return`| ${x.arah} ${x.sym} | ${jam(x.waktu)} | ${k.pl} | ${k.lama} | ${k.ket} |`}),'',rekap[0],'',rekap[1]].join('\n');
+  ...tampil.map(x=>{const k=keadaan(x);return`| ${x.arah} ${x.sym} | ${jam(x.waktu)} | ${k.pl} | ${k.lama} | ${k.ket} |`}),'',rekap[0],'',rekap[1],'',evaluasi(st).join('\n\n')].join('\n');
 const teks=`📊 REPORT SINYAL (${tampil.length} terbaru, jam WITA)\n<pre>No Coin    Arah Dikirim\n${'-'.repeat(27)}\n${baris.join('\n'+'-'.repeat(27)+'\n')}</pre>\n`+
-  rekap.join('\n');
+  rekap.join('\n')+'\n\n'+evaluasi(st).join('\n');
 return{teks,tabel}}
 // kirim sebagai tabel; kalau Telegram menolak, pakai versi teks
 async function kirimReport({teks,tabel}){
@@ -238,6 +254,11 @@ for(const p of[...st.posisi]){try{
     await kirim(`Rekap sinyal: kena TP ${st.rekap.tp1}, SL ${st.rekap.sl}, masih dipantau ${st.posisi.length}`)}
 }catch(e){console.log('Pantau '+p.sym+': '+e.message)}
 simpan('posisi.json',st)}}
+// paling banyak satu pesan per jam, kecuali diminta lewat perintah scan/report
+async function lapGagal(st,pesan){
+if(!process.env.PERINTAH&&Date.now()-(st.lapGagal||0)<JEDA)return;
+try{await kirim(`⚠️ SCREENER BERMASALAH\n${pesan}\n\nCek log di GitHub, tab Actions.`);st.lapGagal=Date.now();simpan('posisi.json',st)}
+catch(e){console.log('Notifikasi gagal tidak terkirim: '+e.message)}}
 (async()=>{
 if(!process.env.TG_TOKEN||!process.env.TG_CHAT_ID)throw new Error('TG_TOKEN / TG_CHAT_ID belum diisi');
 if(process.env.TES==='true')await kirim('Tes: screener di server sudah tersambung.');
@@ -256,6 +277,7 @@ await Promise.all(list.map(async c=>{try{
   if(m15.length<200||h1.length<200||Date.now()-m15.at(-1).t>36e5)return;
   dipindai++;const e=lrl(m15,h1);if(e)rows.push({...e,sym:c.sym,bursa:c.bursa,m15})}catch(e){gagal++;console.log(c.sym+': '+e.message)}}));
 console.log(`Dipindai ${dipindai}, gagal ${gagal}`);
+if(dipindai&&gagal>list.length/4)await lapGagal(st,`${gagal} dari ${list.length} coin gagal dipindai.`);
 if(!dipindai)throw new Error('Tidak ada data yang berhasil dipindai');
 let lama={};try{lama=JSON.parse(fs.readFileSync('kirim.json'))}catch{}
 const now=Date.now(),baru=rows.filter(r=>!(now-lama[r.sym+r.arah]<JEDA)&&!st.posisi.some(p=>p.sym===r.sym&&p.arah===r.arah));
@@ -265,4 +287,6 @@ if(!baru.length&&process.env.PERINTAH==='scan'){const jam=new Date().toLocaleTim
   const info={judul:`Scan ${jam} WITA selesai`,isi:`${dipindai} coin dipindai, ${rows.length?'sinyal yang cocok sudah pernah dikirim':'belum ada yang cocok'}.`};
   if(!await kirimGambar(st,info))await kirim(`✅ ${info.judul}\n${info.isi}`)}
 st.slot=slot;simpan('posisi.json',st);tulisDashboard(st);simpan('kirim.json',lama);console.log('Sinyal terkirim: '+baru.length);
-})().catch(e=>{console.error(e.message);process.exit(1)});
+})().catch(async e=>{console.error(e.message);
+await lapGagal(baca('posisi.json',{posisi:[],rekap:{tp1:0,tp2:0,sl:0},slot:0}),'Error: '+e.message);
+process.exit(1)});
