@@ -39,6 +39,24 @@ jobs:
             kirim.json
             posisi.json
           key: data-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/cache/restore@v4
+        if: always()
+        with:
+          path: berita.json
+          key: berita-${{ github.run_id }}
+          restore-keys: berita-
+      - name: Pantau berita
+        if: always()
+        continue-on-error: true
+        run: node berita.js
+        env:
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+      - uses: actions/cache/save@v4
+        if: always() && hashFiles('berita.json') != ''
+        with:
+          path: berita.json
+          key: berita-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Perbarui dashboard
         if: always()
         run: |
