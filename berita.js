@@ -26,6 +26,13 @@ const DAMPAK=[
   [/\betf (reject\w*|outflows?)\b|\bsec (sues?|charges?|rejects?)\b|\b(crypto ban|delist\w*|insolven\w*|bankrupt\w*)\b/i,'Kripto terkait rawan turun.']];
 const dampak=judul=>(DAMPAK.find(([r])=>r.test(judul))||[])[1]||'Arah belum jelas, waspadai harga bergejolak.';
 const UMUR=6*36e5,MAKS=5,FILE='berita.json';
+// artikel tips, opini, dan ulasan: bukan peristiwa, jadi dibuang
+const ABAIKAN=/\b(how (to|you|your)|what (to know|you (need|should))|explain(er|ed)|opinion|analysis|price prediction|tips|guide|insurance|holiday|should you|here'?s|why|could|might|things to (know|watch)|podcast|newsletter|quiz|column|your (money|portfolio|finances|wallet|trip))\b/i;
+const ABAIKAN_LINK=/\/(opinion|analysis|explained|explainers?|videos?|newsletters?|podcasts?)\//i;
+// dua judul dianggap kejadian yang sama bila sebagian besar kata pentingnya sama
+const UMUM=new Set('the and for with from that this after over into amid says said its his her their are was were has have will new as at on in of to by be is it an'.split(' '));
+const kata=j=>new Set((j.toLowerCase().replace(/[’']s\b/g,'').replace(/u\.s\./g,'usa').match(/[a-z0-9]+/g)||[]).filter(w=>w.length>1&&!UMUM.has(w)).map(w=>w.length>4?w.slice(0,5):w));
+function mirip(a,b){const x=kata(a),y=kata(b),n=[...x].filter(w=>y.has(w)).length;return n>=3&&n/Math.min(x.size,y.size)>=0.6}
 const lepas=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n))
   .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').trim();
 const isi=(blok,tag)=>lepas((blok.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`))||[])[1]||'');
@@ -63,20 +70,27 @@ async function kirim(text){
   const lihat=new Set(st.lihat);
   const cocok=semua.filter(x=>diminta?Date.now()-x.waktu<4*UMUR:Date.now()-x.waktu<UMUR&&!lihat.has(x.link))
     .map(x=>({...x,topik:Object.keys(TOPIK).find(k=>TOPIK[k].test(x.judul))})).filter(x=>x.topik)
-    .filter((x,i,a)=>a.findIndex(y=>y.link===x.link)===i)
-    .sort((a,b)=>b.waktu-a.waktu);
+    .filter(x=>!ABAIKAN.test(x.judul)&&!ABAIKAN_LINK.test(x.link))
+    .sort((a,b)=>b.waktu-a.waktu)
+    .filter((x,i,a)=>a.findIndex(y=>y.link===x.link||mirip(y.judul,x.judul))===i);
+  // arsip berita terkirim: untuk menolak ulangan dari media lain dan untuk ringkasan pagi
+  st.arsip=(st.arsip||[]).filter(a=>Date.now()-a.kirim<4*UMUR);
+  const baru=diminta?cocok:cocok.filter(x=>!st.arsip.some(a=>mirip(a.judul,x.judul)));
   const simpan=()=>fs.writeFileSync(FILE,JSON.stringify({...st,lihat:[...lihat].slice(-1000)}));
   if(pertama&&!diminta){const n=Object.keys(SUMBER).length;
     await kirim(`📰 Pemantau berita aktif: ${n-gagal.length} dari ${n} sumber terbaca.`+(gagal.length?'\nGagal: '+gagal.join(', '):''))}
   // semua sumber gagal: beri tahu, paling banyak sekali per 6 jam
   if(!semua.length&&Date.now()-(st.lapor||0)>UMUR){await kirim('⚠️ Pemantau berita: semua sumber gagal dibaca.');st.lapor=Date.now()}
-  if(diminta&&!cocok.length)await kirim(semua.length?'Belum ada berita penting dalam 24 jam terakhir.':'Berita gagal diambil, coba lagi nanti.');
-  for(const x of cocok.slice(0,MAKS)){
+  if(diminta&&!baru.length)await kirim(semua.length?'Belum ada berita penting dalam 24 jam terakhir.':'Berita gagal diambil, coba lagi nanti.');
+  for(const x of baru.slice(0,MAKS)){
     const tgl=new Date(x.waktu).toLocaleDateString('en-GB',{timeZone:'Asia/Makassar',day:'2-digit',month:'2-digit',year:'numeric'});
     const jam=new Date(x.waktu).toLocaleTimeString('id-ID',{timeZone:'Asia/Makassar',hour:'2-digit',minute:'2-digit'});
-    await kirim(`${x.topik}\n${await terjemah(x.judul)}\n\n🔔 ALERT (perkiraan): ${dampak(x.judul)}\n\n${x.nama} · ${tgl} ${jam} WITA\n${x.link}`);
-    lihat.add(x.link);simpan()}
+    const arti=await terjemah(x.judul);
+    await kirim(`${x.topik}\n${arti}\n\n🔔 ALERT (perkiraan): ${dampak(x.judul)}\n\n${x.nama} · ${tgl} ${jam} WITA\n${x.link}`);
+    lihat.add(x.link);
+    if(!st.arsip.some(a=>a.link===x.link))st.arsip.push({judul:x.judul,arti,link:x.link,topik:x.topik,waktu:x.waktu,kirim:Date.now()});
+    simpan()}
   // sisanya ditandai sudah dilihat supaya tidak menumpuk
-  cocok.forEach(x=>lihat.add(x.link));simpan();
-  console.log(`Berita cocok: ${cocok.length}`);
+  semua.filter(x=>Date.now()-x.waktu<UMUR&&Object.values(TOPIK).some(r=>r.test(x.judul))).forEach(x=>lihat.add(x.link));simpan();
+  console.log(`Berita cocok: ${baru.length}`);
 })().catch(e=>{console.error(e.message);process.exit(1)});
