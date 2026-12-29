@@ -8,10 +8,23 @@ const SUMBER={
   'Cointelegraph':'https://cointelegraph.com/rss'};
 // dicocokkan dengan JUDUL berita; tambah atau kurangi sesuai kebutuhan
 const TOPIK={
-  '⚔️ PERANG / GEOPOLITIK':/\b(war|air ?strikes?|missiles?|invasion|invades?|military (strike|action|operation)|attacks? on (iran|china|taiwan|russia|ukraine|israel|venezuela)|(iran|china|russia|israel|u\.?s\.?) (attacks|strikes|bombs)|sanctions?|nuclear)\b/i,
+  '⚔️ PERANG / GEOPOLITIK':/\b(war|air ?strikes?|missiles?|invasion|invades?|military (strike|action|operation)|attacks? on (iran|china|taiwan|russia|ukraine|israel|venezuela)|(iran|china|russia|israel|trump|u\.?s\.?) (attacks?|strikes?|bombs?)|sanctions?|nuclear|cease-?fire|peace (deal|talks))\b/i,
   '🏦 SUKU BUNGA / EKONOMI':/\b(fomc|federal reserve|fed (cuts?|raises?|holds?|chair)|rate (cut|hike|decision)|interest rates?|inflation|cpi|jobs report|payrolls|recession|shutdown|default)\b/i,
   '🇺🇸 TARIF / KEBIJAKAN AS':/\b(tariffs?|trade war|executive order|trump (orders?|announces?|threatens?|imposes?|signs?))\b/i,
   '₿ KRIPTO':/\b(etf (approv\w*|reject\w*|outflows?|inflows?)|hack(ed|ers?)?|exploit(ed)?|sec (sues?|charges?|approves?|rejects?)|crypto (ban|bill|regulation)|delist\w*|insolven\w*|bankrupt\w*)\b/i};
+// perkiraan dampak dari kata di JUDUL (bahasa Inggris); aturan dicek berurutan, yang pertama cocok dipakai
+const DAMPAK=[
+  [/(cease-?fire|peace (deal|talks))(?!.*\b(fail\w*|collapse\w*|reject\w*|broken|ends?)\b)/i,'Harga minyak & emas berpotensi turun. Saham & kripto berpotensi naik.'],
+  [/(?=.*\b(war|strikes?|attacks?|missiles?|bombs?|invasion|invades?|sanctions?|military)\b)(?=.*\b(iran\w*|saudi|russia\w*|venezuela\w*|iraq|opec|hormuz|oil|middle east)\b)/i,'Harga minyak berpotensi NAIK, emas naik. Saham & kripto rawan turun.'],
+  [/\b(war|air ?strikes?|missiles?|invasion|invades?|attacks?|strikes|bombs|nuclear|cease-?fire|peace)\b/i,'Emas berpotensi naik. Saham & kripto rawan turun.'],
+  [/\b(rate cuts?|cuts? (interest )?rates?|fed cuts?)\b/i,'Saham, kripto & emas berpotensi naik. Dolar AS cenderung melemah.'],
+  [/\b(rate hikes?|raises? (interest )?rates?|fed raises?)\b/i,'Saham, kripto & emas rawan turun. Dolar AS cenderung menguat.'],
+  [/(?=.*\btariffs?\b|.*\btrade war\b)(?=.*\b(paus\w+|delay\w*|lift\w*|remov\w+|exempt\w*|deal|cuts?)\b)/i,'Saham & kripto berpotensi naik.'],
+  [/\b(tariffs?|trade war)\b/i,'Saham & kripto rawan turun. Emas berpotensi naik.'],
+  [/\b(hack\w*|exploit\w*)\b/i,'Koin atau bursa terkait rawan turun.'],
+  [/\betf (approv\w*|inflows?)\b|\bsec approves?\b/i,'Kripto terkait berpotensi naik.'],
+  [/\betf (reject\w*|outflows?)\b|\bsec (sues?|charges?|rejects?)\b|\b(crypto ban|delist\w*|insolven\w*|bankrupt\w*)\b/i,'Kripto terkait rawan turun.']];
+const dampak=judul=>(DAMPAK.find(([r])=>r.test(judul))||[])[1]||'Arah belum jelas, waspadai harga bergejolak.';
 const UMUR=6*36e5,MAKS=5,FILE='berita.json';
 const lepas=s=>s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g,'$1').replace(/&#x([0-9a-f]+);/gi,(_,n)=>String.fromCodePoint(parseInt(n,16))).replace(/&#(\d+);/g,(_,n)=>String.fromCodePoint(+n))
   .replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&').trim();
@@ -60,7 +73,7 @@ async function kirim(text){
   if(diminta&&!cocok.length)await kirim(semua.length?'Belum ada berita penting dalam 24 jam terakhir.':'Berita gagal diambil, coba lagi nanti.');
   for(const x of cocok.slice(0,MAKS)){
     const jam=new Date(x.waktu).toLocaleTimeString('id-ID',{timeZone:'Asia/Makassar',hour:'2-digit',minute:'2-digit'});
-    await kirim(`${x.topik}\n${await terjemah(x.judul)}\n\n${x.nama} · ${jam} WITA\n${x.link}`);
+    await kirim(`${x.topik}\n${await terjemah(x.judul)}\n\n🔔 ALERT (perkiraan): ${dampak(x.judul)}\n\n${x.nama} · ${jam} WITA\n${x.link}`);
     lihat.add(x.link);simpan()}
   // sisanya ditandai sudah dilihat supaya tidak menumpuk
   cocok.forEach(x=>lihat.add(x.link));simpan();
