@@ -72,8 +72,9 @@ async function kirim(text){
   if(!semua.length&&Date.now()-(st.lapor||0)>UMUR){await kirim('⚠️ Pemantau berita: semua sumber gagal dibaca.');st.lapor=Date.now()}
   if(diminta&&!cocok.length)await kirim(semua.length?'Belum ada berita penting dalam 24 jam terakhir.':'Berita gagal diambil, coba lagi nanti.');
   for(const x of cocok.slice(0,MAKS)){
+    const tgl=new Date(x.waktu).toLocaleDateString('en-GB',{timeZone:'Asia/Makassar',day:'2-digit',month:'2-digit',year:'numeric'});
     const jam=new Date(x.waktu).toLocaleTimeString('id-ID',{timeZone:'Asia/Makassar',hour:'2-digit',minute:'2-digit'});
-    await kirim(`${x.topik}\n${await terjemah(x.judul)}\n\n🔔 ALERT (perkiraan): ${dampak(x.judul)}\n\n${x.nama} · ${jam} WITA\n${x.link}`);
+    await kirim(`${x.topik}\n${await terjemah(x.judul)}\n\n🔔 ALERT (perkiraan): ${dampak(x.judul)}\n\n${x.nama} · ${tgl} ${jam} WITA\n${x.link}`);
     lihat.add(x.link);simpan()}
   // sisanya ditandai sudah dilihat supaya tidak menumpuk
   cocok.forEach(x=>lihat.add(x.link));simpan();
