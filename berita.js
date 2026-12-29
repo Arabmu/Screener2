@@ -24,12 +24,17 @@ async function baca(nama,url){
     .filter(x=>x.judul&&x.link&&x.waktu);
   if(!hasil.length)throw new Error('tidak ada berita terbaca');
   return hasil}
-// terjemahan lewat layanan Google Translate tidak resmi; kalau gagal, pakai judul asli
+// terjemahan: coba Google (tidak resmi), lalu MyMemory; kalau dua-duanya gagal, pakai judul asli
+const PENERJEMAH={
+  Google:async q=>{const j=await ambil('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=id&dt=t&q='+q);return j[0].map(x=>x[0]).join('')},
+  MyMemory:async q=>{const j=await ambil('https://api.mymemory.translated.net/get?langpair=en|id&q='+q);
+    if(+j.responseStatus!==200)throw new Error('status '+j.responseStatus);return lepas(j.responseData.translatedText)}};
+async function ambil(u){const r=await fetch(u,{signal:AbortSignal.timeout(10000)});if(!r.ok)throw new Error('HTTP '+r.status);return r.json()}
 async function terjemah(teks){
-  try{const r=await fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=id&dt=t&q='+encodeURIComponent(teks),{signal:AbortSignal.timeout(10000)});
-    if(!r.ok)throw new Error('HTTP '+r.status);
-    return(await r.json())[0].map(x=>x[0]).join('')||teks}
-  catch(e){console.log('Terjemah: '+e.message);return teks}}
+  for(const[nama,f]of Object.entries(PENERJEMAH)){
+    try{const hasil=await f(encodeURIComponent(teks));if(hasil)return hasil}
+    catch(e){console.log('Terjemah '+nama+': '+e.message)}}
+  return teks+'\n(belum bisa diterjemahkan)'}
 // perintah dari Telegram, dibaca dari input workflow
 function perintah(){try{return JSON.parse(fs.readFileSync(process.env.GITHUB_EVENT_PATH)).inputs.perintah}catch{return''}}
 async function kirim(text){
