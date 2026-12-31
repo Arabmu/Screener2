@@ -11,10 +11,11 @@
 
 \* Rata-rata perubahan harga per sinyal jika seluruh posisi ditutup di TP atau SL, belum dipotong biaya dan slippage.
 
-## Sedang dipantau (0)
+## Sedang dipantau (1)
 
 | Waktu (WITA) | Coin | Arah | Entry | SL | TP | Status |
 |---|---|---|---|---|---|---|
+| 31/12, 23.45 | TAO | SELL | 156.9 | 159.56 | 154.24 | berjalan |
 
 ## 30 sinyal terakhir yang selesai
 
