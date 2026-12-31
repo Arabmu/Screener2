@@ -1,26 +1,26 @@
 # Dashboard Sinyal Screener
 
-## Keberhasilan: 62.5%
+## Keberhasilan: 66.7%
 `█████████████░░░░░░░`
 
 | Kelompok | Sinyal selesai | Berhasil (TP) | Gagal (SL) | Keberhasilan | Rata-rata hasil* |
 |---|---|---|---|---|---|
-| Semua | 8 | 5 | 3 | 62.5% | +0.60% |
+| Semua | 9 | 6 | 3 | 66.7% | +0.66% |
 | BUY | 8 | 5 | 3 | 62.5% | +0.60% |
-| SELL | 0 | 0 | 0 | - | - |
+| SELL | 1 | 1 | 0 | 100.0% | +1.17% |
 
 \* Rata-rata perubahan harga per sinyal jika seluruh posisi ditutup di TP atau SL, belum dipotong biaya dan slippage.
 
-## Sedang dipantau (1)
+## Sedang dipantau (0)
 
 | Waktu (WITA) | Coin | Arah | Entry | SL | TP | Status |
 |---|---|---|---|---|---|---|
-| 31/12, 11.30 | SOXLB | SELL | 35.54 | 35.956 | 35.124 | berjalan |
 
 ## 30 sinyal terakhir yang selesai
 
 | Sinyal (WITA) | Coin | Arah | Hasil |
 |---|---|---|---|
+| 31/12, 11.30 | SOXLB | SELL | TP |
 | 31/12, 07.30 | BANANA | BUY | SL |
 | 31/12, 02.50 | ZEC | BUY | TP |
 | 31/12, 02.31 | PUMP | BUY | SL |
