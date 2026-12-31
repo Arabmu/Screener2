@@ -1,6 +1,6 @@
 // Screener LRL + iFVG (LRLTop20H1S1): sinyal M15, filter tren H1, target 1:1.
 // Rahasia dibaca dari TG_TOKEN dan TG_CHAT_ID.
-const fs=require('fs'),zlib=require('zlib');
+const fs=require('fs');
 
 // ===== PARAMETER (sama dengan LRLTop20H1S1.py) =====
 const TOP_N=20,PIVOT=3,SWEEP_WINDOW=12,FVG_MAX_AGE=30,MIN_RISK=0.01,MAX_RISK=0.03;
@@ -57,43 +57,59 @@ if(c.bursa==='BINANCE')return olah(await get(`${BN}klines?symbol=${c.sym}USDT&in
 const k=await get(`${GT}candlesticks?currency_pair=${c.sym}_USDT&interval=${tf}&limit=300`);
 return olah(k.map(x=>[x[0]*1000,x[5],x[3],x[4],x[2]]))}
 const n=x=>+x.toPrecision(5);
-// gambar candlestick PNG sendiri (tanpa layanan luar)
-const HURUF={0:'75557',1:'26227',2:'71747',3:'71717',4:'55711',5:'74717',6:'74757',7:'71111',8:'75757',9:'75717',
-A:'25755',B:'65656',C:'34443',D:'65556',E:'74647',F:'74644',G:'34553',H:'55755',I:'72227',J:'11152',K:'55655',L:'44447',M:'57755',N:'65555',O:'25552',P:'65644',Q:'25563',R:'65655',S:'34216',T:'72222',U:'55557',V:'55552',W:'55577',X:'55255',Y:'55222',Z:'71247',
-'+':'02720','%':'51245','.':'00002',':':'02020','-':'00700','/':'11244','(':'24442',')':'21112'};
-function png(w,h,rgb){const crc=b=>{let c=~0;for(const x of b){c^=x;for(let i=0;i<8;i++)c=c>>>1^(0xedb88320&-(c&1))}return~c>>>0};
-const u32=n=>{const b=Buffer.alloc(4);b.writeUInt32BE(n);return b};
-const blok=(t,d)=>{const x=Buffer.concat([Buffer.from(t),d]);return Buffer.concat([u32(d.length),x,u32(crc(x))])};
-const raw=Buffer.alloc(h*(w*3+1));for(let y=0;y<h;y++)rgb.copy(raw,y*(w*3+1)+1,y*w*3,(y+1)*w*3);
-return Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),blok('IHDR',Buffer.concat([u32(w),u32(h),Buffer.from([8,2,0,0,0])])),blok('IDAT',zlib.deflateSync(raw)),blok('IEND',Buffer.alloc(0))])}
-function grafik(r){
-const d=r.m15.slice(-90),W=1200,H=750,L=20,R=1040,A=80,B=690,img=Buffer.alloc(W*H*3);
-const kotak=(x,y,w,h,c)=>{for(let j=Math.max(0,Math.round(y));j<Math.min(H,Math.round(y+h));j++)for(let i=Math.max(0,Math.round(x));i<Math.min(W,Math.round(x+w));i++)img.writeUIntBE(c,(j*W+i)*3,3)};
-const teks=(s,x,y,c,z=3)=>{for(const ch of String(s).toUpperCase()){const g=HURUF[ch];if(g)for(let j=0;j<5;j++)for(let i=0;i<3;i++)if(+g[j]&(4>>i))kotak(x+i*z,y+j*z,z,z,c);x+=4*z}};
-// skala mengikuti candle, SL dan TP; garis yang di luar layar dipotong
-const nilaiY=[...d.flatMap(x=>[x.h,x.l]),r.sl,r.tp1],mn0=Math.min(...nilaiY),mx0=Math.max(...nilaiY),pad=(mx0-mn0)*0.07,mn=mn0-pad,mx=mx0+pad;
-const Y=v=>B-(v-mn)/(mx-mn)*(B-A),lebar=(R-L)/d.length,X=i=>L+(i+0.5)*lebar;
-const harga=v=>v.toFixed(Math.max(0,4-Math.floor(Math.log10(v))));
-kotak(0,0,W,H,0x000000);
-for(let k=0;k<=5;k++){const v=mn+(mx-mn)*(k+0.5)/6;for(let x=L;x<R;x+=8)kotak(x,Y(v),2,2,0x333333);teks(harga(v),R+15,Y(v)-7,0xb2b5be)}
-for(let i=10;i<d.length;i+=20){for(let y=A;y<B;y+=8)kotak(X(i),y,2,2,0x262626);
-  const jam=new Date(d[i].t+8*36e5).toISOString().slice(11,16);teks(jam,X(i)-28,B+15,0xb2b5be)}
-d.forEach((x,i)=>{const c=x.c>=x.o?0x089981:0xf23645;kotak(X(i)-1,Y(x.h),2,Y(x.l)-Y(x.h),c);
-  kotak(X(i)-lebar*0.36,Y(Math.max(x.o,x.c)),lebar*0.72,Math.max(2,Math.abs(Y(x.o)-Y(x.c))),c)});
-for(const g of[r.ch.atas,r.ch.bawah])for(let x=L;x<R;x++){const i=(x-L)/lebar-0.5,t=d[0].t+i*9e5,y=Y(nilai(g,t));if(y>=A&&y<=B)kotak(x,y-1,1,3,0xff9800)}
-const last=d.at(-1),warna=last.c>=last.o?0x089981:0xf23645;
-for(const[v,c,nama]of[[r.sl,0xf23645,'SL'],[r.tp1,0x4caf50,'TP'],[r.p,0x2962ff,'ENTRY']]){
-  for(let x=L;x<R;x+=14)kotak(x,Y(v),8,2,c);teks(nama,L+4,Y(v)-20,c)}
-kotak(R+5,Y(last.c)-14,150,28,warna);teks(harga(last.c),R+15,Y(last.c)-7,0xffffff);
-teks(`${r.sym}/USDT - M15 - ${r.arah} (${r.ch.trend} H1)`,L,18,0xffffff,4);
-teks(`O ${harga(last.o)}  H ${harga(last.h)}  L ${harga(last.l)}  C ${harga(last.c)}`,L,52,warna);
-teks('WITA',R+15,B+15,0x787b86);
-return png(W,H,img)}
+// grafik bergaya TradingView (SVG), dipotret Chrome agar hurufnya halus
+function potret(html,nama,w,h){
+fs.writeFileSync(nama+'.html',html);
+require('child_process').execFileSync(process.env.CHROME||'google-chrome',['--headless=new','--no-sandbox','--hide-scrollbars','--window-size='+w+','+h,'--screenshot='+process.cwd()+'/'+nama+'.png','file://'+process.cwd()+'/'+nama+'.html'],{timeout:60000,stdio:'ignore'});
+return fs.readFileSync(nama+'.png')}
+// r.hasil ('TP'/'SL') diisi untuk grafik penutupan: kotak mulai dari candle entry
+function svgGrafik(r){
+let entry=-1;if(r.hasil)r.m15.forEach((x,i)=>{if(x.t+9e5<=r.waktu)entry=i});
+const awal=r.hasil?Math.max(0,Math.min(entry-80,r.m15.length-110)):r.m15.length-110;
+const d=r.m15.slice(Math.max(0,awal)),W=1200,H=750,L=20,R=1080,A=90,B=700,KOSONG=r.hasil?Math.round(d.length*0.15):34;
+const nilaiY=[...d.flatMap(x=>[x.h,x.l]),r.sl,r.tp1],mn0=Math.min(...nilaiY),mx0=Math.max(...nilaiY),pad=(mx0-mn0)*(r.hasil?0.16:0.07),mn=mn0-pad,mx=mx0+pad;
+const Y=v=>B-(v-mn)/(mx-mn)*(B-A),lebar=(R-L)/(d.length+KOSONG),X=i=>L+(i+0.5)*lebar;
+const harga=v=>v.toFixed(Math.max(0,4-Math.floor(Math.log10(v)))).replace('.',',');
+const o=[];
+const kotak=(x,y,w,h,c)=>o.push(`<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${w.toFixed(1)}" height="${h.toFixed(1)}" fill="${c}"/>`);
+const teks=(s,x,y,c,z=14,ekstra='')=>o.push(`<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" fill="${c}" font-size="${z}" ${ekstra}>${String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')}</text>`);
+const garis=(y,c,putus)=>o.push(`<line x1="${L}" x2="${R}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${c}" stroke-dasharray="${putus}"/>`);
+for(let k=0;k<=5;k++){const v=mn+(mx-mn)*(k+0.5)/6;garis(Y(v),'#1e1e1e','none');
+  if([r.tp1,r.sl,r.p].every(h=>Math.abs(Y(h)-Y(v))>22))teks(harga(v),R+12,Y(v)+5,'#8a8e99')}
+const tiap=Math.max(20,Math.ceil(d.length/6));
+for(let i=10;i<d.length;i+=tiap){kotak(X(i),A,1,B-A,'#1e1e1e');
+  teks(new Date(d[i].t+8*36e5).toISOString().slice(11,16),X(i),B+28,'#8a8e99',14,'text-anchor="middle"')}
+// kotak posisi digambar dulu supaya candle tetap di atasnya
+const mulai=X(r.hasil?Math.max(0,entry-Math.max(0,awal)):d.length-1),zona=(v,c)=>kotak(mulai,Math.min(Y(v),Y(r.p)),R-mulai,Math.abs(Y(v)-Y(r.p)),c);
+zona(r.tp1,'#102b27');zona(r.sl,'#3a171a');
+if(r.ch.atas)garis(Y(r.ch.atas.y),'#ff9800','6 5');
+d.forEach((x,i)=>{const c=x.c>=x.o?'#e8e8e8':'#f23645';kotak(X(i)-0.6,Y(x.h),1.2,Y(x.l)-Y(x.h),c);
+  kotak(X(i)-lebar*0.33,Y(Math.max(x.o,x.c)),lebar*0.66,Math.max(1,Math.abs(Y(x.o)-Y(x.c))),c)});
+kotak(mulai,Y(r.p)-1,R-mulai,1.5,'#b2b5be');
+for(const[v,c,nama]of[[r.tp1,'#089981','TP'],[r.sl,'#f23645','SL'],[r.p,'#2962ff','Entry']]){
+  o.push(`<rect x="${R+4}" y="${(Y(v)-12).toFixed(1)}" width="108" height="24" rx="3" fill="${c}"/>`);teks(harga(v),R+12,Y(v)+5,'#fff');
+  teks(nama,R-10,nama==='Entry'?Y(v)-8:Y(v)+(v>r.p?18:-9),'#d1d4dc',14,'text-anchor="end"')}
+const last=d.at(-1),warna=last.c>=last.o?'#e8e8e8':'#f23645';
+teks(`${r.sym} / TetherUS · 15m · ${r.bursa==='BINANCE'?'Binance':'Gate'}`,L,36,'#d1d4dc',22,'font-weight="600"');
+teks(`O ${harga(last.o)}   H ${harga(last.h)}   L ${harga(last.l)}   C ${harga(last.c)}`,L,64,warna,15);
+teks(`${r.arah} · ${r.ch.trend} H1`,R+112,36,r.arah==='BUY'?'#089981':'#f23645',18,'text-anchor="end" font-weight="600"');
+teks('WITA',R+12,B+28,'#8a8e99');
+if(r.hasil){const level=r.hasil==='TP'?r.tp1:r.sl;
+  let i=d.findIndex(x=>x.t+9e5>r.akhir);if(i<0)i=d.length-1;
+  // tulisan di luar kotak, pada sisi level yang tersentuh
+  const tx=Math.min(Math.max(X(i),110),R-110),dekat=d.filter((x,j)=>Math.abs(X(j)-tx)<120);
+  const y=level>r.p?Math.min(Y(level),...dekat.map(x=>Y(x.h)))-14:Math.max(Y(level),...dekat.map(x=>Y(x.l)))+34;
+  teks(r.hasil==='TP'?'DONE HIT TP':'HIT SL',tx,y,'#fff',28,'text-anchor="middle" font-weight="700"')}
+return`<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#0f0f0f}svg{display:block;font-family:-apple-system,'Trebuchet MS',Roboto,Ubuntu,'DejaVu Sans',sans-serif}</style><svg width="${W}" height="${H}">${o.join('')}</svg>`}
+const grafik=r=>potret(svgGrafik(r),'grafik',1200,750);
 async function kirimSinyal(r){
 const teks=`${r.arah} ${r.sym}\nStrategi: LRL + iFVG (M15)\nTrend H1: ${r.ch.trend}\n\nEntry ${n(r.p)}\nSL ${n(r.sl)}\nTP ${n(r.tp1)} (1:1)\n\nChart: https://www.tradingview.com/chart/?symbol=${r.bursa}:${r.sym}USDT\nBukan saran keuangan.`;
-try{const f=new FormData();f.append('chat_id',process.env.TG_CHAT_ID);f.append('caption',teks);f.append('photo',new Blob([grafik(r)],{type:'image/png'}),r.sym+'.png');
+await kirimFoto(()=>grafik(r),teks,r.sym)}
+// gambar dibuat di dalam try: kalau gagal, pesan tetap terkirim sebagai teks
+async function kirimFoto(gambar,teks,nama){
+try{const f=new FormData();f.append('chat_id',process.env.TG_CHAT_ID);f.append('caption',teks);f.append('photo',new Blob([await gambar()],{type:'image/png'}),nama+'.png');
 const res=await fetch(`https://api.telegram.org/bot${process.env.TG_TOKEN}/sendPhoto`,{method:'POST',body:f});if(!res.ok)throw new Error('sendPhoto HTTP '+res.status)}
-catch(e){console.log(r.sym+': '+e.message+', dikirim sebagai teks');await kirim(teks)}}
+catch(e){console.log(nama+': '+e.message+', dikirim sebagai teks');await kirim(teks)}}
 async function kirim(text,parse_mode){const t=process.env.TG_TOKEN,chat_id=process.env.TG_CHAT_ID;
 const r=await fetch(`https://api.telegram.org/bot${t}/sendMessage`,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({chat_id,text,parse_mode})});
 if(!r.ok)throw new Error('Telegram HTTP '+r.status)}
@@ -105,10 +121,15 @@ async function menit(p,dari){
 dari=Math.max(dari,Date.now()-900*6e4);
 if(p.bursa==='BINANCE')return(await get(`${BN}klines?symbol=${p.sym}USDT&interval=1m&startTime=${dari}&limit=1000`)).map(x=>({t:+x[0],h:+x[2],l:+x[3],c:+x[4]}));
 return(await get(`${GT}candlesticks?currency_pair=${p.sym}_USDT&interval=1m&from=${Math.ceil(dari/1000)}`)).map(x=>({t:x[0]*1000,h:+x[3],l:+x[4],c:+x[2]}))}
-async function lapor(p,hasil,harga){
+// candle 15 menit termasuk yang sedang berjalan, agar candle penyentuh TP/SL terlihat
+async function candleHasil(p){
+if(p.bursa==='BINANCE')return(await get(`${BN}klines?symbol=${p.sym}USDT&interval=15m&limit=1000`)).map(x=>({t:+x[0],o:+x[1],h:+x[2],l:+x[3],c:+x[4]}));
+return(await get(`${GT}candlesticks?currency_pair=${p.sym}_USDT&interval=15m&limit=1000`)).map(x=>({t:x[0]*1000,o:+x[5],h:+x[3],l:+x[4],c:+x[2]}))}
+async function lapor(p,hasil,harga,akhir){
 const s=p.arah==='BUY'?1:-1,persen=s*(harga/p.p-1)*100,m=Math.round((Date.now()-p.waktu)/6e4);
 const judul={TP:'🎯 TP KENA',TP2:'✅ TP KENA',SL:'❌ SL KENA'}[hasil];
-await kirim(`${judul}: ${p.arah} ${p.sym}\nEntry ${n(p.p)} → ${hasil==='TP2'?'TP':hasil} ${n(harga)} (${persen>=0?'+':''}${persen.toFixed(2)}%)\nSejak sinyal: ${Math.floor(m/60)} jam ${m%60} menit`+(hasil==='TP'?'\nPosisi masih dipantau sampai TP2 atau SL.':'')+(hasil==='SL'&&p.tp1Kena?'\n(TP sudah sempat kena)':''))}
+const pesan=`${judul}: ${p.arah} ${p.sym}\nEntry ${n(p.p)} → ${hasil==='TP2'?'TP':hasil} ${n(harga)} (${persen>=0?'+':''}${persen.toFixed(2)}%)\nSejak sinyal: ${Math.floor(m/60)} jam ${m%60} menit`+(hasil==='TP'?'\nPosisi masih dipantau sampai TP2 atau SL.':'')+(hasil==='SL'&&p.tp1Kena?'\n(TP sudah sempat kena)':'');
+await kirimFoto(async()=>grafik({...p,akhir,hasil:hasil==='SL'?'SL':'TP',m15:await candleHasil(p),ch:{trend:p.trend}}),pesan,p.sym)}
 // ===== DASHBOARD (file DASHBOARD.md di repo) =====
 function tulisDashboard(st){
 const riwayat=st.riwayat||[];
@@ -210,19 +231,31 @@ if(x.tp1Kena)return{lama:lamanya(x.waktuTp1-x.waktu),pl:pct(kini),ket:'🎯 KENA
 const keTp=d*(kini-x.p)/(d*(x.tp1-x.p)),keSl=d*(x.p-kini)/(d*(x.p-x.sl)),j=v=>Math.round(Math.min(Math.max(v,0),.99)*100);
 const ket=keTp>=.7?`🟢 Hampir TP (${j(keTp)}%)`:keSl>=.7?`🔴 Hampir SL (${j(keSl)}%)`:keTp>=0?`⏳ Running, ${j(keTp)}% ke TP`:`⏳ Running, ${j(keSl)}% ke SL`;
 return{lama:lamanya(Date.now()-x.waktu),pl:pct(kini),ket}}
+// harga sekarang untuk sinyal yang sudah kena TP, agar terlihat gerak sesudahnya
+async function hargaSesudahTp(st){
+const tp=[...(st.riwayat||[]),...st.posisi].sort((a,b)=>b.waktu-a.waktu).slice(0,20).filter(x=>x.hasil==='TP2');
+await Promise.all(tp.map(async x=>{delete x.sesudah;try{
+  const v=x.bursa==='BINANCE'?+(await get(`${BN}ticker/price?symbol=${x.sym}USDT`)).price:+(await get(`${GT}tickers?currency_pair=${x.sym}_USDT`))[0].last;
+  if(v>0)x.sesudah=v}catch(e){console.log('Harga '+x.sym+': '+e.message)}}))}
+// persen dihitung searah sinyal: plus = masih lanjut menguntungkan, minus = berbalik
+function sesudahTp(x){
+if(x.hasil!=='TP2'||!x.sesudah)return'-';
+const z=(x.arah==='BUY'?1:-1)*(x.sesudah/x.tp2-1)*100;
+return`${z>=0?'🚀 Lanjut +':'↩️ Balik '}${z.toFixed(2)}% (kini ${n(x.sesudah)})`}
 function ringkasan(st,lama){
 const semua=[...(st.riwayat||[]),...st.posisi].sort((a,b)=>b.waktu-a.waktu),tampil=semua.slice(0,20);
 if(!semua.length){const n2=Object.keys(lama).length;
   return{teks:'📊 REPORT SINYAL\n\nBelum ada sinyal yang tercatat.'+(n2?`\n\nAda ${n2} sinyal pernah dikirim tetapi tidak tercatat. Pastikan .github/workflows/screener.yml sudah versi terbaru (menyimpan posisi.json).`:'')}}
 const jam=t=>new Date(t).toLocaleString('en-GB',{timeZone:'Asia/Makassar',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).replace(',','').replace(':','.');
 const baris=tampil.map((x,i)=>{const k=keadaan(x);
-  return`${String(i+1).padEnd(3)}${x.sym.slice(0,7).padEnd(8)}${x.arah.padEnd(5)}${jam(x.waktu)}\n   ${k.pl.padEnd(9)}lama ${k.lama}\n   ${k.ket}`});
+  const lanjut=sesudahTp(x);
+  return`${String(i+1).padEnd(3)}${x.sym.slice(0,7).padEnd(8)}${x.arah.padEnd(5)}${jam(x.waktu)}\n   ${k.pl.padEnd(9)}lama ${k.lama}\n   ${k.ket}${lanjut==='-'?'':'\n   '+lanjut}`});
 const selesai=semua.filter(x=>x.hasil||x.tp1Kena),menang=selesai.filter(x=>x.tp1Kena).length;
 const rekap=[`Berhasil TP: ${menang} | Kena SL: ${selesai.length-menang} | Running: ${semua.length-selesai.length}`,
   `Keberhasilan: ${selesai.length?(menang/selesai.length*100).toFixed(1)+'%':'belum ada yang selesai'}`];
 // tabel asli Telegram (sendRichMessage)
-const tabel=['**📊 REPORT SINYAL** (jam WITA)','','| Sinyal | Dikirim | P/L | Lama | Status |','|:--|:--|--:|:--|:--|',
-  ...tampil.map(x=>{const k=keadaan(x);return`| ${x.arah} ${x.sym} | ${jam(x.waktu)} | ${k.pl} | ${k.lama} | ${k.ket} |`}),'',rekap[0],'',rekap[1],'',evaluasi(st).join('\n\n')].join('\n');
+const tabel=['**📊 REPORT SINYAL** (jam WITA)','','| Sinyal | Dikirim | P/L | Lama | Status | Setelah TP |','|:--|:--|--:|:--|:--|:--|',
+  ...tampil.map(x=>{const k=keadaan(x);return`| ${x.arah} ${x.sym} | ${jam(x.waktu)} | ${k.pl} | ${k.lama} | ${k.ket} | ${sesudahTp(x)} |`}),'',rekap[0],'',rekap[1],'',evaluasi(st).join('\n\n')].join('\n');
 const teks=`📊 REPORT SINYAL (${tampil.length} terbaru, jam WITA)\n<pre>No Coin    Arah Dikirim\n${'-'.repeat(27)}\n${baris.join('\n'+'-'.repeat(27)+'\n')}</pre>\n`+
   rekap.join('\n')+'\n\n'+evaluasi(st).join('\n');
 return{teks,tabel}}
@@ -234,7 +267,7 @@ await kirim(teks,'HTML')}
 // perintah dikirim oleh Cloudflare Worker lewat input workflow
 async function perintah(st){
 if(process.env.PERINTAH==='report'){const ok=await kirimGambar(st);
-  if(!ok||st.posisi.length||(st.riwayat||[]).length)await kirimReport(ringkasan(st,baca('kirim.json',{})))}}
+  if(!ok||st.posisi.length||(st.riwayat||[]).length){await hargaSesudahTp(st);await kirimReport(ringkasan(st,baca('kirim.json',{})))}}}
 async function pantau(st){
 for(const p of[...st.posisi]){try{
   const s=p.arah==='BUY'?1:-1;let selesai=null;
@@ -244,9 +277,9 @@ for(const p of[...st.posisi]){try{
     if(x.t<p.waktu)continue;
     const buruk=s>0?x.l:x.h,baik=s>0?x.h:x.l;
     // SL dan TP dalam menit yang sama: dihitung SL (urutannya tidak diketahui)
-    if(s*(buruk-p.sl)<=0){await lapor(p,'SL',p.sl);selesai='SL';p.akhir=x.t;break}
+    if(s*(buruk-p.sl)<=0){await lapor(p,'SL',p.sl,x.t);selesai='SL';p.akhir=x.t;break}
     if(!p.tp1Kena&&s*(baik-p.tp1)>=0){p.tp1Kena=true;p.waktuTp1=x.t;st.rekap.tp1++}
-    if(s*(baik-p.tp2)>=0){await lapor(p,'TP2',p.tp2);selesai='TP2';p.akhir=x.t;break}
+    if(s*(baik-p.tp2)>=0){await lapor(p,'TP2',p.tp2,x.t);selesai='TP2';p.akhir=x.t;break}
     p.cek=x.t}
   if(selesai){if(selesai==='TP2')st.rekap.tp2++;else if(!p.tp1Kena)st.rekap.sl++;
     st.posisi.splice(st.posisi.indexOf(p),1);
