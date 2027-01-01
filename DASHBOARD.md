@@ -1,26 +1,26 @@
 # Dashboard Sinyal Screener
 
-## Keberhasilan: 72.2%
-`██████████████░░░░░░`
+## Keberhasilan: 73.7%
+`███████████████░░░░░`
 
 | Kelompok | Sinyal selesai | Berhasil (TP) | Gagal (SL) | Keberhasilan | Rata-rata hasil* |
 |---|---|---|---|---|---|
-| Semua | 18 | 13 | 5 | 72.2% | +0.73% |
-| BUY | 15 | 11 | 4 | 73.3% | +0.78% |
+| Semua | 19 | 14 | 5 | 73.7% | +0.83% |
+| BUY | 16 | 12 | 4 | 75.0% | +0.90% |
 | SELL | 3 | 2 | 1 | 66.7% | +0.43% |
 
 \* Rata-rata perubahan harga per sinyal jika seluruh posisi ditutup di TP atau SL, belum dipotong biaya dan slippage.
 
-## Sedang dipantau (1)
+## Sedang dipantau (0)
 
 | Waktu (WITA) | Coin | Arah | Entry | SL | TP | Status |
 |---|---|---|---|---|---|---|
-| 01/01, 11.01 | ZEC | BUY | 1005 | 977.92 | 1032.1 | berjalan |
 
 ## 30 sinyal terakhir yang selesai
 
 | Sinyal (WITA) | Coin | Arah | Hasil |
 |---|---|---|---|
+| 01/01, 11.01 | ZEC | BUY | TP |
 | 01/01, 09.30 | SUI | SELL | SL |
 | 01/01, 11.01 | NEAR | BUY | TP |
 | 01/01, 01.31 | ZEC | BUY | TP |
