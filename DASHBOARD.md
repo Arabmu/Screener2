@@ -11,11 +11,13 @@
 
 \* Rata-rata perubahan harga per sinyal jika seluruh posisi ditutup di TP atau SL, belum dipotong biaya dan slippage.
 
-## Sedang dipantau (1)
+## Sedang dipantau (3)
 
 | Waktu (WITA) | Coin | Arah | Entry | SL | TP | Status |
 |---|---|---|---|---|---|---|
 | 01/01, 09.30 | SUI | SELL | 0.5476 | 0.55626 | 0.53894 | berjalan |
+| 01/01, 11.01 | ZEC | BUY | 1005 | 977.92 | 1032.1 | berjalan |
+| 01/01, 11.01 | NEAR | BUY | 2.502 | 2.4645 | 2.5395 | berjalan |
 
 ## 30 sinyal terakhir yang selesai
 
