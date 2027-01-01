@@ -1,27 +1,27 @@
 # Dashboard Sinyal Screener
 
-## Keberhasilan: 68.2%
-`██████████████░░░░░░`
+## Keberhasilan: 65.2%
+`█████████████░░░░░░░`
 
 | Kelompok | Sinyal selesai | Berhasil (TP) | Gagal (SL) | Keberhasilan | Rata-rata hasil* |
 |---|---|---|---|---|---|
-| Semua | 22 | 15 | 7 | 68.2% | +0.60% |
-| BUY | 18 | 13 | 5 | 72.2% | +0.76% |
+| Semua | 23 | 15 | 8 | 65.2% | +0.48% |
+| BUY | 19 | 13 | 6 | 68.4% | +0.61% |
 | SELL | 4 | 2 | 2 | 50.0% | -0.12% |
 
 \* Rata-rata perubahan harga per sinyal jika seluruh posisi ditutup di TP atau SL, belum dipotong biaya dan slippage.
 
-## Sedang dipantau (2)
+## Sedang dipantau (1)
 
 | Waktu (WITA) | Coin | Arah | Entry | SL | TP | Status |
 |---|---|---|---|---|---|---|
-| 01/01, 23.30 | NEAR | BUY | 2.701 | 2.6434 | 2.7586 | berjalan |
 | 02/01, 00.15 | BTC | BUY | 49164 | 48562 | 49766 | berjalan |
 
 ## 30 sinyal terakhir yang selesai
 
 | Sinyal (WITA) | Coin | Arah | Hasil |
 |---|---|---|---|
+| 01/01, 23.30 | NEAR | BUY | SL |
 | 02/01, 03.30 | STRK | BUY | TP |
 | 02/01, 01.16 | ADA | BUY | SL |
 | 01/01, 20.00 | WLD | SELL | SL |
