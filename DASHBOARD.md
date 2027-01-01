@@ -11,12 +11,13 @@
 
 \* Rata-rata perubahan harga per sinyal jika seluruh posisi ditutup di TP atau SL, belum dipotong biaya dan slippage.
 
-## Sedang dipantau (2)
+## Sedang dipantau (3)
 
 | Waktu (WITA) | Coin | Arah | Entry | SL | TP | Status |
 |---|---|---|---|---|---|---|
 | 01/01, 23.30 | NEAR | BUY | 2.701 | 2.6434 | 2.7586 | berjalan |
 | 02/01, 00.15 | BTC | BUY | 49164 | 48562 | 49766 | berjalan |
+| 02/01, 01.16 | ADA | BUY | 0.1304 | 0.12777 | 0.13303 | berjalan |
 
 ## 30 sinyal terakhir yang selesai
 
